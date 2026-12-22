@@ -795,7 +795,10 @@ def sim_record(league, week=None):
         weekNumber = i+1
         box_scores = league.box_scores(weekNumber)
         weekly_scores = {}
-        for i in box_scores: 
+        for i in box_scores:
+            if (is_bye_box(i)):
+                weekly_scores[i.home_team] = [i.home_score]
+                continue
             if i.home_team != 0 and i.away_team != 0:
                 weekly_scores[i.home_team] = [i.home_score]
                 weekly_scores[i.away_team] = [i.away_score]
@@ -1197,8 +1200,8 @@ def get_mvp_trophy(league, week=None):
     best = players[0][0]
     worst = players[1][0]
 
-    mvp_score = f"{best['points']} points ({best['projected']} proj, {best['proj_diff']} diff ratio)"
-    lvp_score = f"{worst['points']} points ({worst['projected']} proj, {worst['proj_diff']} diff ratio)"
+    mvp_score = f"{best['points']} points ({best['projected']} projected)"
+    lvp_score = f"{worst['points']} points ({worst['projected']} projected)"
 
     mvp_str = ['👍 #c#Mr. Fuckass:#c# %s \n#p# %s %s, #b#%s#b# with %s' % (emotes[best['fantasy_team'].team_id], best['position'], best['name'], best['fantasy_team'].team_abbrev, mvp_score)]
     lvp_str = ['👎 #c#Mr. Suckass:#c# %s \n#p# %s %s, #b#%s#b# with %s' % (emotes[worst['fantasy_team'].team_id], worst['position'], worst['name'], worst['fantasy_team'].team_abbrev, lvp_score)]
@@ -1233,8 +1236,7 @@ def get_trophies(league, extra_trophies, week=None, box_scores=None):
 
     emotes = env_vars.split_emotes(league)
     if box_scores is None:
-        box_scores = fetch_box_scores(league)
-    matchups = box_scores
+        box_scores = fetch_box_scores(league, week)
         
     low_score = 99999999
     high_score = -1
@@ -1249,7 +1251,9 @@ def get_trophies(league, extra_trophies, week=None, box_scores=None):
     blown_out = None
     blowout_emotes = ''
 
-    for i in matchups:
+    for i in box_scores:
+        if is_bye_box(i):
+            continue        
         if i.home_score > high_score:
             high_score = i.home_score
             high_team = i.home_team
@@ -1307,12 +1311,16 @@ def get_player_achievers(league, week=None, return_number=2):
         week = league.current_week - 1
     box_scores = fetch_box_scores(league, week=week)
     player_diffs = []
-    for matchup in box_scores:
-        for team, team_lineup in zip([matchup.home_team, matchup.away_team], [matchup.home_lineup, matchup.away_lineup]):
+    for i in box_scores:
+        if (is_bye_box(i)):
+            continue
+        for team, team_lineup in zip([i.home_team, i.away_team], [i.home_lineup, i.away_lineup]):
             for player in team_lineup:
                 if player.slot_position not in ['BE', 'IR'] and hasattr(player, 'projected_points') and player.projected_points is not None and player.position != 'D/ST':
                     diff = round(player.points - player.projected_points, 2)
                     proj_diff = round(diff/player.projected_points, 2) if player.projected_points != 0 else 0
+                    if proj_diff == -1.0:
+                        proj_diff *= player.projected_points
                     player_diffs.append({
                         'name': player.name,
                         'team': player.proTeam if hasattr(player, 'proTeam') else '',
